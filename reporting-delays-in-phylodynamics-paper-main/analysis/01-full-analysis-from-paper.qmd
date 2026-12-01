@@ -16,12 +16,18 @@ library(here)
 library(patchwork)
 library(survival) # Used in supplemental simulation section
 
-source(here("analysis", "simulation-functions.R"))
-source(here("analysis", "my-plotting-functions.R"))
+#source(here("analysis", "simulation-functions.R"))
+#source(here("analysis", "my-plotting-functions.R"))
+
+new_source <- "reporting-delays-in-phylodynamics-paper-main"
+
+#Changed source according to Rproject in Cloud RStudio
+source(here(new_source, "analysis", "simulation-functions.R"))
+source(here(new_source, "analysis", "my-plotting-functions.R"))
 ```
 
 ```{r set-current-figures-folder-location}
-fig_folder <- here("manuscript", "2024-07-23-ploscompbiol", "figures")
+fig_folder <- here("reporting-delays-in-phylodynamics-paper-main", "figures")
 
 plot_font_size <- 8
 ```
@@ -29,12 +35,21 @@ plot_font_size <- 8
 ## Washington phylodynamic analysis
 
 Read in reporting probability function and prepare tree and fit objects.
-**Note** that the reporting probability function we obtain here and use for the Washington real data investigation and the main simulations is the empirical cdf of the reporting delays for the past month of *reported sequences used to fit the tree*. 
-We did not use all available observed sequences to fit the tree due to computation feasability, but we should have used the reporting delays for the past month of *all reported sequences available* to get a more accurate picture of the reporting delay behavior.
-We investigated and there are only minor differences in the reporting probability functions obtained from the two methods, so inference could be improved, but is still useful as is.
+**Note** that the reporting probability function we obtain here and use
+for the Washington real data investigation and the main simulations is
+the empirical cdf of the reporting delays for the past month of
+*reported sequences used to fit the tree*. We did not use all available
+observed sequences to fit the tree due to computation feasibility, but
+we should have used the reporting delays for the past month of *all
+reported sequences available* to get a more accurate picture of the
+reporting delay behavior. We investigated and there are only minor
+differences in the reporting probability functions obtained from the two
+methods, so inference could be improved, but is still useful as is.
+
 ```{r prep-data-trees-fits}
+#This chunck is mostly data wrangling
 wash_sample_details <- read_csv(
-  here(
+  here(new_source,
     "analysis", 
     "data", 
     "washington-sample-details.csv"
@@ -42,19 +57,28 @@ wash_sample_details <- read_csv(
   show_col_types = FALSE
 )
 
+#Keeps the row where scenario == full and extracts the max_date
 wash_time_zero_date <- wash_sample_details |> 
   filter(scenario == "full") |> 
   pull(max_date)
 
+#Reads the metadata, one row per sequence. It includes the
+#reporting date and the reporting delay
 wash_meta_full <- read_csv(
-  here("analysis", "data", "Washington-dates.csv"),
+  here(new_source, "analysis", "data", "Washington-dates.csv"),
   show_col_types = FALSE
 )
+#show_col_types
+#If FALSE, do not show the guessed column types. 
 
+#months(1) returns the following 
+#[1] "1m 0d 0H 0M 0S"
+#Filter the reported data up until one month of reporting before the zero_date
 wash_meta_historic <- wash_meta_full |>
   filter(reported == TRUE) |> 
   filter(reporting_date >= wash_time_zero_date - months(1))
 
+#90% of the sequences were reported before 41 days
 wash_rd_90per <- as.numeric(quantile(
   wash_meta_historic$reporting_delay, 
   probs = 0.90
@@ -66,14 +90,26 @@ wash_rd_fun <- phylodyn2::get_reported_prob_fn(
   return_log_rd_fn = FALSE
 )
 
-# Save this for the simulations base on Washington delays
+#This function is essencially doing what  plot(ecdf()) does
+ecdf(wash_meta_historic$reporting_delay)
+plot(ecdf(wash_meta_historic$reporting_delay), main = "Empirical CDF for the Washington Reporting Delays", 
+     xlab = "Time (in days)")
+
+#We also produce a histogram of the reporting delay data
+h <- hist(wash_meta_historic$reporting_delay, breaks = 100, plot=FALSE)
+h$counts=h$counts/sum(h$counts)
+plot(h, 
+     main = "Histogram for the Washington Reporting Delays ",
+     xlab = "Reporting Delay (in days)")
+
+# Save this for the simulations based on Washington delays
 write_csv(
   select(wash_meta_historic, reporting_delay), 
-  file = here(
+  file = here(new_source,
     "analysis", 
     "data", 
     "delays-for-simulations", 
-    "washington-state", 
+    "Washington-state", 
     "historic-delays.csv"
   )
 )
@@ -81,6 +117,7 @@ write_csv(
 wash_trees <- as.list(rep(NA, 3))
 names(wash_trees) <- c("full", "trunc", "obs")
 
+#The fit names combine those with and without preferential sampling (ps) and also two ways of including the reporting delay, either as an offset or a covariate.
 wash_fits <- as.list(rep(NA, 8))
 names(wash_fits) <- c(
   "full_no_ps", "full_ps", 
@@ -93,6 +130,12 @@ names(wash_fits) <- c(
 Produce plot of Washington COVID data.
 
 ```{r produce-wash-data-trio-plot}
+#This fourth chunck produces Fig.5 in the paper
+#The figure caption states the following -> Left plot is the seven-day rolling average of positive COVID-19 tests per 100,000 people in the state of Washington.
+
+#We know that in Statistics, a rolling (or moving) average is a calculation to analyze data points by creating a series of averages of different selections of the full data set. 
+
+#Middle panel shows number of SARS-CoV-2 genetic samples collected in Washington state, colored by whether the sample was reported by the time of analysis, August 1, 2021. Right panel shows empirical cumulative distribution of reporting delays from the month prior to time of analysis. (This is the same as the figure we did before).
 wash_meta_obs <- wash_meta_full |> 
   filter(reported == TRUE)
 
@@ -127,10 +170,12 @@ wash_num_samples_plot <- wash_meta_full |>
   scale_fill_manual(values = c("black", "#9933FF"))
 
 all_cases <- read_csv(
-  here("analysis", "data", "us-states-covid-ny-times.csv"),
+  here(new_source,
+    "analysis", "data", "us-states-covid-ny-times.csv"),
   show_col_types = FALSE
 )
 
+#Just to remember that mutate() creates new columns that are functions of existing variables. It can also modify existing columns using the same name of an existing column or delete a column by setting their value equal to NULL.
 wash_case_plot <- all_cases |> 
   filter(state == "Washington") |> 
   filter(date >= as_date("2021-02-01") & date <= as_date("2021-08-01")) |> 
@@ -177,6 +222,7 @@ wash_prob_reported_plot <- data.frame(
     ) +
     scale_x_reverse()
 
+#Combining all the three plots together in one
 wash_case_plot +
   wash_num_samples_plot +
   wash_prob_reported_plot + 
@@ -193,40 +239,59 @@ ggsave(
 ```
 
 Read in trees
+
 ```{r get-trees}
+#This chunck of code reads a phylogentic tree in nexus format
+#We have three different trees, one with the full observations, another one trucanted and one with the observed values.
+
+#In the paper, the authors says the following -> 
+# "The time between when a sample is collected and when it is sequenced and available for analysis, which we refer to as the reporting delay, results in unobserved samples near present time for real-time analyses"
+
+#full: every sample collected up untill the end of the period which is "2021-08-01" (wash_time_zero_date)
+#obs: refers to the sequences where the samples collected are reported in the analysis by time zero. This is what we would have in real-time, with the recent part under-represented (they will only be available in the future).
+#The truncated tree is the tree with all the sequences collected up until a given time frame and they can be or not reported at that period 
+#So trunc serves as basis where we have a dataset to compare against which is uncomplete but not biased by delays.
+
 wash_trees$full <- ape::read.nexus(here(
+  new_source,
   "analysis", 
   "data", 
-  "washington-genealogies", 
+  "Washington-genealogies", 
   "covid-washington-full-max-clade-cred.trees.txt"
 ))
 
 wash_trees$obs <- ape::read.nexus(here(
+  new_source,
   "analysis", 
   "data", 
-  "washington-genealogies", 
+  "Washington-genealogies", 
   "covid-washington-obs-max-clade-cred.trees.txt"
 ))
 
 wash_trees$trunc <- ape::read.nexus(here(
-  "analysis", 
+  new_source,
+  "analysis",
   "data", 
-  "washington-genealogies", 
+  "Washington-genealogies", 
   "covid-washington-trunc-max-clade-cred.trees.txt"
 ))
 ```
 
-Fit trees with BNPR, BNPR-PS, and BNPR-PS with reporting probabilities as offset
+Fit trees with BNPR, BNPR-PS, and BNPR-PS with reporting probabilities
+as offset
+
 ```{r fit-wash-trees}
+#This considers all scenarios, except for historic
 tree_lengths <- wash_sample_details |> 
   select(scenario, length) |> 
   filter(scenario != "historic")
 
 # Grid width 3 days (tree length is in years)
+#The trunc and obs grid length was swapped (I have changed it)
 tree_lengths$grid_lengths <- c(
   length(seq(min(summarize_phylo(wash_trees$full)$samp_times), max(summarize_phylo(wash_trees$full)$coal_times), by = 3 / 365)) - 1,
-  length(seq(min(summarize_phylo(wash_trees$obs)$samp_times), max(summarize_phylo(wash_trees$obs)$coal_times), by = 3 / 365)) - 1,
-  length(seq(min(summarize_phylo(wash_trees$trunc)$samp_times), max(summarize_phylo(wash_trees$trunc)$coal_times), by = 3 / 365)) - 1
+  length(seq(min(summarize_phylo(wash_trees$trunc)$samp_times), max(summarize_phylo(wash_trees$trunc)$coal_times), by = 3 / 365)) - 1,
+  length(seq(min(summarize_phylo(wash_trees$obs)$samp_times), max(summarize_phylo(wash_trees$obs)$coal_times), by = 3 / 365)) - 1
 )
 
 set.seed(1520)
@@ -237,6 +302,7 @@ wash_fits$full_no_ps <- phylodyn2::BNPR(
 )
 
 set.seed(1520)
+#See the auxiliar function in the simulation-functions file
 wash_fits$trunc_no_ps <- correct_BNPR_time_zero_offset(
   phylodyn2::BNPR(
     wash_trees$trunc, 
@@ -245,6 +311,8 @@ wash_fits$trunc_no_ps <- correct_BNPR_time_zero_offset(
 )
 
 set.seed(1520)
+#The same approach now with the observed data
+#No preferential sampling yet
 wash_fits$obs_no_ps <- correct_BNPR_time_zero_offset(
   phylodyn2::BNPR(
     wash_trees$obs, 
@@ -253,7 +321,7 @@ wash_fits$obs_no_ps <- correct_BNPR_time_zero_offset(
   time0_offset = wash_sample_details$min_time[wash_sample_details$scenario == "obs"] / 365.25
 )
 
-# PS
+# Preferential sampling
 beta1_mean = 1
 beta1_prec = 1 / (0.5)^2
 
@@ -266,6 +334,7 @@ wash_fits$full_ps <- phylodyn2::BNPR_PS(
 )
 
 set.seed(1520)
+#Makes a similar correction of the time zero
 wash_fits$trunc_ps <- correct_BNPR_time_zero_offset(
   phylodyn2::BNPR_PS(
     wash_trees$trunc, 
@@ -318,6 +387,7 @@ wash_fits$obs_ps_rd_covariate <-  correct_BNPR_time_zero_offset(
 ```
 
 Plot results
+
 ```{r produce-wash-real-inference-comparison-plots}
 # Plot for main manuscript to compare models of interest
 plot_single_comparisons_main(
@@ -360,6 +430,7 @@ ggsave(
 ```
 
 Save preferential sampling coefficients
+
 ```{r save-wash-pref-samp-coefficient-estimates}
 write_csv(
   bind_rows(
@@ -374,31 +445,34 @@ write_csv(
       "obs_ps_rp_offset", 
       "obs_ps_rp_covariate"
     )),
-  here("analysis", "output", "washington-analysis", "pref_coeff_est.csv")
+  here(
+    new_source, "analysis", "output", "washington-analysis", "pref_coeff_est.csv")
 )
 ```
-
 
 ## Simulations
 
 ### Simulations with Washington Reporting Delays
+
 #### Preparation
 
-The effective population size trajectory is a relatively arbitrary function that I chose to represent an outbreak and a second wave.
+The effective population size trajectory is a relatively arbitrary
+function that I chose to represent an outbreak and a second wave.
 
 ```{r effective-population-trajectory}
 exp_shift <- 450
 exp_scale1 <- 38
 exp_scale2 <- 21
 
+#Point where the trajectory changes
 change_point <- 162.687
 
+#Polynomial constants
 polynomial_constant4 <- -0.000005210909
 polynomial_constant3 <- 0.001765818
 polynomial_constant2 <- -0.1813455
 polynomial_constant1 <- 4.967273
 polynomial_constant0 <- 130
-
 
 overall_eff_pop_traj <- function(
     t, 
@@ -415,16 +489,18 @@ overall_eff_pop_traj <- function(
   ) {
   t <- t + time_zeros$latest_sample_time[time_zeros$scenario == simulation_scenario]
   
+  #Eff population size at each time
   eff_pop <- rep(NA, length(t))
   
+  #Filtering the vector with the times
   t_more <- t[t >= change_point]
   t_less <- t[t < change_point]
   
-  # exponential function for times >= change point
+  # Exponential function for times >= change point
   eff_pop[t >= change_point] <- exp((-t_more + exp_shift) / exp_scale1) / exp_scale2
   
   # Polynomial function for times < change point
-  eff_pop[t < change_point] <- polynomial_constant4 * t_less^4 + 
+  eff_pop[t < change_point] <- polynomial_constant4 * t_less^4 +
     polynomial_constant3 * t_less^3 + 
     polynomial_constant2 * t_less^2 + 
     polynomial_constant1 * t_less + 
@@ -433,7 +509,6 @@ overall_eff_pop_traj <- function(
   eff_pop
 }
 ```
-
 
 ```{r set-up-common-simulation-details-wash}
 time_zeros <- data.frame(
@@ -451,10 +526,11 @@ beta1_prec <- 0.001
 # Historic reporting delay information
 wash_meta_historic <- read_csv(
   file = here(
+    new_source,
     "analysis", 
     "data", 
     "delays-for-simulations", 
-    "washington-state",  
+    "Washington-state",  
     "historic-delays.csv"
   ),
   show_col_types = FALSE
@@ -472,20 +548,26 @@ rd_90percentile <- as.numeric(quantile(
 ))
 ```
 
-#### Run simulations and plot last sim for each scenario
+#### Run simulations and plot last simulations for each scenario
 
 ```{r simulate-scenario-a-initial-outbreak-wash}
-#| label: simulate-scenario-a-initial-outbreak
 
 rerun_scenario_a_simulation <- FALSE
+output_a_does_not_exist <- FALSE
 
-# Simulation details -------------------------------------------------------
+# Simulation details -------------------------------------------------------------
 
 scenario_a_name <- "scenario-a-initial-outbreak"
 
-output_path_a <- here(
-  "analysis", "output", "simulations", "washington-delays", scenario_a_name
-)
+#Path_a refers to scenario A
+output_path_a <- here(new_source,
+  "analysis", "output", "simulations", "washington-delays", scenario_a_name)
+
+if (output_a_does_not_exist){
+  dir.create("/cloud/project/reporting-delays-in-phylodynamics-paper-main/analysis/output/simulations")
+  dir.create("/cloud/project/reporting-delays-in-phylodynamics-paper-main/analysis/output/simulations/washington-delays")
+  dir.create(output_path_a)
+}
 
 eff_pop_estimation_path_a <- paste0(output_path_a, "/eff_pop_estimation.csv")
 
@@ -503,7 +585,6 @@ latest_sample_time_a <- time_zeros$latest_sample_time[time_zeros$scenario == "A"
 earliest_sample_time_a <- earliest_sample_time - latest_sample_time_a
 time_grid_length_a <- time_grid_length - latest_sample_time_a
 
-
 num_samples_a <- 1500
 pref_sample_c_a <- num_samples_a / integrate(
   phylodyn2::traj_beta, 
@@ -513,12 +594,20 @@ pref_sample_c_a <- num_samples_a / integrate(
   traj = eff_pop_traj_a
 )$value
 
-# Run simulation ----------------------------------------------------------
+#18 November, 2026
+#Up until here it is running fine
 
+# Run simulation ----------------------------------------------------------
+#unlink deletes the file(s) or directories specified by x.
+#I don't understand why it uses unlink
+
+start.time <- Sys.time()
 if (rerun_scenario_a_simulation) {
   
-  num_simulations <- 500
-  
+  # I changed the number of simulations to 10
+  # due to memory constraints
+  num_simulations <- 10
+
   if (file.exists(eff_pop_estimation_path_a)) {
     unlink(eff_pop_estimation_path_a)
   }
@@ -531,11 +620,14 @@ if (rerun_scenario_a_simulation) {
     unlink(last_sims_estimation_path_a)
   } 
   
-  
   for (sim_iter in 1:num_simulations) {
     simed_trees_list_a <- sim_trees_rd_comparisons(
       eff_pop_traj = eff_pop_traj_a, 
-      rd_fun = historic_delays_function,
+      #I am getting an error with the following function
+      #historic_delays_function
+      #rd_fun = historic_delays_function,
+      #I will use the function wash_rd_fun
+      rd_fun = wash_rd_fun,
       max_time = earliest_sample_time_a,
       time_grid_length = time_grid_length_a, 
       pref_sample_c = pref_sample_c_a, 
@@ -578,6 +670,10 @@ if (rerun_scenario_a_simulation) {
   est_list_a <- readRDS(last_sims_estimation_path_a)
   
 }
+
+end.time <- Sys.time()
+time.taken <- end.time - start.time
+time.taken
 ```
 
 ```{r produce-plot-scenario-a-comparison-wash}
@@ -604,7 +700,7 @@ ggsave(
   paste0(
     fig_folder, 
     "/supplemental-materials/simulations-Washington-delays/",
-    "sim-scenario-a-wash-rds-inference-main-plot.svg"
+    "sim-scenario-a-wash-rds-inference-main-plot.pdf"
   ),
   width = 6.5, height = 4
 )
@@ -629,7 +725,6 @@ ggsave(
 ```
 
 ```{r simulate-scenario-b-single-peak-wash}
-#| label: simulate-scenario-b-single-peak
 
 rerun_scenario_b_simulation <- FALSE
 
@@ -637,9 +732,12 @@ rerun_scenario_b_simulation <- FALSE
 
 scenario_b_name <- "scenario-b-single-peak"
 
-output_path_b <- here(
+output_path_b <- here(new_source,
   "analysis", "output", "simulations", "washington-delays", scenario_b_name
 )
+
+#Creating new folder for scenario b 
+#dir.create(output_path_b)
 
 eff_pop_estimation_path_b <- paste0(output_path_b, "/eff_pop_estimation.csv")
 
@@ -668,10 +766,11 @@ pref_sample_c_b <- num_samples_b / integrate(
 
 
 # Run simulation ----------------------------------------------------------
-
+start.time <- Sys.time()
 if (rerun_scenario_b_simulation) {
   
-  num_simulations <- 500
+  #Working with only 10 simulations for now
+  num_simulations <- 10
   
   if (file.exists(eff_pop_estimation_path_b)) {
     unlink(eff_pop_estimation_path_b)
@@ -688,7 +787,7 @@ if (rerun_scenario_b_simulation) {
   for (sim_iter in 1:num_simulations) {
     simed_trees_list_b <- sim_trees_rd_comparisons(
       eff_pop_traj = eff_pop_traj_b, 
-      rd_fun = historic_delays_function,
+      rd_fun = wash_rd_fun, #historic_delays_function,
       max_time = earliest_sample_time_b,
       time_grid_length = time_grid_length_b, 
       pref_sample_c = pref_sample_c_b, 
@@ -731,6 +830,10 @@ if (rerun_scenario_b_simulation) {
   est_list_b <- readRDS(last_sims_estimation_path_b)
 
 }
+
+end.time <- Sys.time()
+time.taken <- end.time - start.time
+time.taken
 ```
 
 ```{r produce-plot-scenario-b-comparison-wash}
@@ -782,7 +885,6 @@ ggsave(
 ```
 
 ```{r simulate-scenario-c-double-peak-wash}
-#| label: simulate-scenario-c-double-peak
 
 rerun_scenario_c_simulation <- FALSE
 
@@ -790,9 +892,12 @@ rerun_scenario_c_simulation <- FALSE
 
 scenario_c_name <- "scenario-c-double-peak"
 
-output_path_c <- here(
+output_path_c <- here(new_source,
   "analysis", "output", "simulations", "washington-delays", scenario_c_name
 )
+
+#Creating new folder for scenario c
+#dir.create(output_path_c)
 
 eff_pop_estimation_path_c <- paste0(output_path_c, "/eff_pop_estimation.csv")
 
@@ -819,10 +924,10 @@ pref_sample_c_c <- num_samples_c / integrate(
 )$value
 
 # Run simulation ----------------------------------------------------------
-
+start.time <- Sys.time()
 if (rerun_scenario_c_simulation) {
   
-  num_simulations <- 500
+  num_simulations <- 10
   
   if (file.exists(eff_pop_estimation_path_c)) {
     unlink(eff_pop_estimation_path_c)
@@ -836,11 +941,10 @@ if (rerun_scenario_c_simulation) {
     unlink(last_sims_estimation_path_c)
   } 
   
-  
   for (sim_iter in 1:num_simulations) {
     simed_trees_list_c <- sim_trees_rd_comparisons(
       eff_pop_traj = eff_pop_traj_c, 
-      rd_fun = historic_delays_function,
+      rd_fun = wash_rd_fun, #historic_delays_function,
       max_time = earliest_sample_time_c,
       time_grid_length = time_grid_length_c, 
       pref_sample_c = pref_sample_c_c, 
@@ -883,6 +987,10 @@ if (rerun_scenario_c_simulation) {
   est_list_c <- readRDS(last_sims_estimation_path_c)
   
 }
+
+end.time <- Sys.time()
+time.taken <- end.time - start.time
+time.taken
 ```
 
 ```{r produce-plot-scenario-c-comparison-wash}
@@ -908,7 +1016,8 @@ plot_single_comparisons_main(
 
 ggsave(
   paste0(
-    fig_folder, 
+    fig_folder,
+    "/supplemental-materials/simulations-Washington-delays/",
     "/sim-scenario-c-wash-rds-inference-main-plot.pdf"
   ),
   width = 5.25, height = 3.5
@@ -1075,7 +1184,6 @@ ggsave(
 )
 ```
 
-
 #### Evaluation of inference for each technique/scenario
 
 ```{r get-wash-eval-estimation}
@@ -1112,7 +1220,8 @@ plot_main_sim_inference_eval(
 
 ggsave(
   paste0(
-    fig_folder, 
+    fig_folder,
+    "/supplemental-materials/simulations-Washington-delays/",
     "/sim-inference-eval-main-wash-delays-plot.pdf"
   ), 
   width = 5.25, height = 5
@@ -1148,7 +1257,7 @@ ggsave(
 ```{r write-wash-inference-eval-tables}
 write_eval_table(
   all_est_evaluation,
-  est_eval_table_path = here(
+  est_eval_table_path = here(new_source,
     "analysis", "output", "simulations", "washington-delays", "mrd_table.csv"
   ),
   eval_metric = "mean_relative_deviation", 
@@ -1158,7 +1267,7 @@ write_eval_table(
 
 write_eval_table(
   all_est_evaluation,
-  est_eval_table_path = here(
+  est_eval_table_path = here(new_source,
     "analysis", "output", "simulations", "washington-delays", "pc_table.csv"
   ),
   eval_metric = "per_coverage", 
@@ -1168,7 +1277,7 @@ write_eval_table(
 
 write_eval_table(
   all_est_evaluation,
-  est_eval_table_path = here(
+  est_eval_table_path = here(new_source,
     "analysis", "output", "simulations", "washington-delays", "mbw_table.csv"
   ),
   eval_metric = "mean_band_width", 
@@ -1200,9 +1309,12 @@ ggsave(
 
 #### Different historic data options
 
-Here we again consider the Washington real data investigation, but compare different options to calculate the reporting probabilities.
+Here we again consider the Washington real data investigation, but
+compare different options to calculate the reporting probabilities.
 
-We begin by reading in specified time zero and the metadata for all sequences sampled in the study time period.
+We begin by reading in specified time zero and the metadata for all
+sequences sampled in the study time period.
+
 ```{r}
 wash_sample_details <- read_csv(
   here(
@@ -1414,6 +1526,7 @@ reporting_prob_funs$all_sampled_b <- phylodyn2::get_reported_prob_fn(
 ```
 
 Plot reporting probabilities
+
 ```{r}
 rp_plot_grp <- data.frame(
   name_breaks = c(
@@ -1540,9 +1653,12 @@ ggsave(
 
 #### Inference with simulation data - different historic data options
 
-**The previous section "Different historic data options" must be run prior to this section.**
+**The previous section "Different historic data options" must be run
+prior to this section.**
 
-This is the same effective population trajectory used in the simulations and Washington data analysis
+This is the same effective population trajectory used in the simulations
+and Washington data analysis
+
 ```{r}
 exp_shift <- 450
 exp_scale1 <- 38
@@ -1592,6 +1708,7 @@ overall_eff_pop_traj <- function(
 ```
 
 Set up common simulation details
+
 ```{r}
 time_zeros <- data.frame(
   scenario = c("A", "B", "C"),
@@ -1614,6 +1731,7 @@ rd_90percentile <- as.numeric(quantile(
 ```
 
 Define function to do simulations
+
 ```{r}
 run_sims_investigate_rp <- function(
     eff_pop_estimation_path,
@@ -1808,6 +1926,7 @@ run_sims_investigate_rp <- function(
 ```
 
 Simulate scenario A single peak
+
 ```{r}
 rerun_scenario_simulation <- FALSE
 
@@ -1882,6 +2001,7 @@ est_list_a <- readRDS(paste0(
 ```
 
 Simulate scenario B single peak
+
 ```{r}
 rerun_scenario_simulation <- FALSE
 
@@ -1958,6 +2078,7 @@ est_list_b <- readRDS(paste0(
 ```
 
 Simulate scenario C double peak
+
 ```{r}
 rerun_scenario_simulation <- FALSE
 
@@ -2029,6 +2150,7 @@ est_list_c <- readRDS(paste0(
 ```
 
 Plot one simulation result for scenario C
+
 ```{r}
 est_list_c_temp <- est_list_c
 est_list_c_temp$obs_no_ps <- est_list_c$obs_ps_rd_sampled_a
@@ -2086,6 +2208,7 @@ plot_single_comparisons_main(
 ```
 
 Combine simulation outputs
+
 ```{r}
 all_est_evaluation <- eval_sim_inference(
   eff_pop_estimation_path = paste0(
@@ -2121,6 +2244,7 @@ all_est_evaluation <- eval_sim_inference(
 ```
 
 Plot reporting probabilities
+
 ```{r}
 rp_plot_grp <- data.frame(
   name_breaks = c(
@@ -2185,6 +2309,7 @@ sim_rp_specifications_plot <- data.frame(t = 0:100) |>
 ```
 
 Plot evaluations of simulations - "recent" = 1 month only
+
 ```{r}
 evaluation_names_df <- data.frame(
     level = c(
@@ -2364,6 +2489,7 @@ evaluation_names_df <- data.frame(
 ```
 
 Save combined plot
+
 ```{r}
 sim_rp_specifications_plot + 
   sim_sup_rp_eval_plot + 
@@ -2379,12 +2505,13 @@ ggsave(
 )
 ```
 
-
 #### Inference with Washington data - different historic data options
 
-**The previous section "Different historic data options" must be run prior to this section.**
+**The previous section "Different historic data options" must be run
+prior to this section.**
 
 Read metadata for subset of used sequences and read in trees
+
 ```{r}
 wash_meta_full <- read_csv(
   here("analysis", "data", "Washington-dates.csv"),
@@ -2417,6 +2544,7 @@ wash_trees_sup$obs <- ape::read.nexus(here(
 ```
 
 Do Washington inference with each historic data option
+
 ```{r}
 tree_lengths_sup <- wash_sample_details |> 
   select(scenario, length) |> 
@@ -2600,6 +2728,7 @@ wash_fits_sup$obs_ps_rd_offset_his_all_samp_b <- correct_BNPR_time_zero_offset(
 ```
 
 Plot of fits
+
 ```{r}
 wash_rd_90per <- as.numeric(quantile(
   historic_data$all_sampled_b$reporting_delay, 
@@ -2725,9 +2854,8 @@ ggsave(
 )
 ```
 
-
-
 ### Investigation With a Different Reporting Delay Distribution: Santa Clara Reporting Delays
+
 #### Preparation
 
 ```{r set-up-common-simulation-details-sc}
@@ -3360,7 +3488,6 @@ ggsave(
 )
 ```
 
-
 #### Evaluation inference for each technique/scenario
 
 ```{r get-eval-estimation-sc}
@@ -3476,10 +3603,10 @@ ggsave(
 )
 ```
 
-
 ### Sensitivity Analysis: Different trees
 
-Read in and randomly select 
+Read in and randomly select
+
 ```{r}
 # install.packages("devtools")
 # devtools::install_github("olli0601/rBEAST")
@@ -3542,6 +3669,7 @@ wash_extra_trees$full_mcc <- ape::read.nexus(here(
 ```
 
 Set up
+
 ```{r}
 wash_sample_details <- read_csv(
   here(
@@ -3598,6 +3726,7 @@ for(i in 1:length(names(wash_extra_trees))) {
 ```
 
 Do inference with each tree
+
 ```{r}
 
 for(i in 1:(length(names(wash_extra_trees)) - 1)) {

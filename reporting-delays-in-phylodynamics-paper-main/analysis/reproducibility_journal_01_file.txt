@@ -1,0 +1,160 @@
+This is mostly a kind of journal where I document the reproducibility 
+process! I also state what are the changes and additions I did.
+
+Disclaimer: 
+This beggining of the process of reproducibility was done 
+using some help of Claude Model Sonnet 5.5. The
+usage was limited to exploration of the codes and further explanations
+of ideas that were not clear to me. All the interpretations
+and analysis remain my own responsability.
+
+18 October, 2026
+Error messages found when trying to reproduce the full analysis code
+Warning messages:
+1: Duplicated chunk option(s) 'label' in both chunk header and pipe comments of the chunk 'simulate-scenario-a-initial-outbreak'. 
+2: Duplicated chunk option(s) 'label' in both chunk header and pipe comments of the chunk 'simulate-scenario-b-single-peak'. 
+3: Duplicated chunk option(s) 'label' in both chunk header and pipe comments of the chunk 'simulate-scenario-c-double-peak'. 
+
+19 October, 2026
+#Warning message:
+package 'INLA' is not available for this version of R (?)
+
+library(adapref)
+Error in library(adapref) : there is no package called ‘adapref’
+
+Warning message:
+`install_github()` was deprecated in devtools 2.5.0.
+
+From here -> https://cran.r-project.org/web/packages/phylotools/index.html
+"Package ‘phylotools’ was removed from the CRAN repository.
+Formerly available versions can be obtained from the archive."
+* I was able to install it using devtools::install_github("helixcn/phylotools")
+
+I will use renv to lock package versions and the R version. 
+This is good for reproducibility.
+
+I was able to reproduce the Setup section.
+
+20 October, 2026
+I was able to reproduce the first chunck of the 
+"Washington phylodynamic analysis" section. 
+I also created a plot for the Empirical CDF for the Washington Reporting Delays
+to verify my understanding about the reporting delays.
+
+21 October, 2026
+I have sucessfully reproduced Figure 5 in the paper.
+
+22 October, 2026
+Fixing case-sensitive issue.
+Warning in file(file, "r") :
+  cannot open file 
+  '/cloud/project/reporting-delays-in-phylodynamics-paper-main/analysis/data
+  /Washington-genealogies/covid-washington-obs-max-clade-cred.trees.txt':
+  No such file or directory
+  
+* I have reproduced the chunck of code where it reads the trees.
+
+24 October, 2026
+I have sucessfully reproduced the chunk of code where it fits the
+Washington data.
+Fit trees with BNPR, BNPR-PS, and BNPR-PS with reporting probabilities 
+as offset.
+
+A few questions:
+* Why is the grid width 3 days?
+* What is time0_offset?
+correct_BNPR_time_zero_offset is a function in the simulation-functions.R
+file. The authors say that it defines a "function to correct BNPR output time 0".
+
+27 October, 2026
+In the Chunk 6, the grid length of trun and obs were swapped.
+Check the following line of code ->
+length(seq(min(summarize_phylo(wash_trees$obs)$samp_times), 
+max(summarize_phylo(wash_trees$obs)$coal_times), by = 3 / 365)) - 1
+
+Question:
+* Why is the grid length of the observed data greater than the others?
+
+I have sucessfully reproduced the codes in Chunk 7 that produces the 
+plot results for suplemental materials and the Washington inference main plot.
+And also Chunk 8 which saves preferential sampling coefficients.
+
+I will go up until the Supplemental Investigations section.
+Tomorrown, I will check the Simulations section.
+
+28 October, 2026
+I am on Chunk 9 now.
+A question:
+* Why are the authors using those particular values for the 
+exponential trajectory and polynomial constants?
+
+09 November, 2026
+On Chunk 10 now.
+It defines some common variables for simulation across different 
+scenarios for the Washington simulations.
+
+On Chunk 11: Run simulations and plot last simulations for each
+scenario
+First, we simulate scenario A - initial outbreak
+Error: object 'historic_delays_function' not found
+
+18 November, 2026
+On Chunk 11: I don't understand why it uses unlink to delete the files 
+after accessing it. 
+Cannot open file for writing because the folder 'simulations' does not exist.
+* simulations folder was created.
+
+WARNING: Session forced to suspend. (Probably due to RAM issues)
+
+23 November, 2026
+On Chunk 11: Reproducing code, changed the number of simulations to 10.
+I am just checking if the code is working.
+
+This chunk also creates a RDS file format, which means R Data Serialization.
+It took 3.267176 mins to run 10 simulations.
+
+On Chunk 12:
+Plotting comparison of different scenarios.
+
+On Chunk 13:
+Error: object 'historic_delays_function' not found.
+Running 10 simulations for scenario b.
+
+25 November, 2026
+On Chunk 14: 
+Rerun simulations for scenario b and saved them in a folder.
+Time difference of 3.717658 mins
+
+On Chunk 15:
+Trying to run simulations for scenario c.
+I am getting the following error -> 
+The previous R session was abnormally terminated due to an 
+unexpected crash.
+
+My current laptop does not run more than five simulations for scenario c.
+Running 5 simulations at the moment.
+I managed to run 10 simulations.
+
+On Chunk 16:
+I have generated the plots for the scenario c.
+
+On Chunk 17:
+I have generated the plot that exhibit the different scenarios,
+but I am not quite sure I understand it completely.
+
+Evaluation of inference for each technique/scenario:
+On Chunk 18:
+I have run the estimation.
+
+On Chunk 19:
+I got the following warning:
+Warning: Removed 3 rows containing missing values or values outside 
+the scale range (`geom_hline()`).
+
+On Chunk 20: Writing evaluation metrics.
+
+On Chunk 21: Produces the following plot: Boxplot of Posterior 
+Median of Preferential Sampling Coefficient,
+by Inferential Strategy and Simulation Scenario
+
+I have finished the main investigation part of the paper!

@@ -13,7 +13,7 @@ For 00-obtain-genalogies.qmd:
 For 01-full-analysis-from-paper.qmd:
 
 - [R](https://www.r-project.org/)
-- [INLA](https://www.r-inla.org/download-install)
+- [INLA](https://www.r-inla.org/download/)
 - [phylodyn2](https://github.com/CatalinaMedina/phylodyn2) can install in R with `devtools::install_github("CatalinaMedina/phylodyn2")`
 
 ## Navigation

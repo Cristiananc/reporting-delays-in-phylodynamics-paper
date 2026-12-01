@@ -14,19 +14,27 @@ execute:
 
 In this script we:
 
-- query GISAID (done externally from script) to get the accession IDs for all SARS-CoV-2 sequences that match our query
-- query GISAID (externally) to get the metadata for all SARS-CoV-2 sequences that match our query
+- query GISAID (done externally from script) to get the accession IDs
+  for all SARS-CoV-2 sequences that match our query
+- query GISAID (externally) to get the metadata for all SARS-CoV-2
+  sequences that match our query
 - data wrangle metadata
-- randomly subset the data to get the metadata (including accession IDs) for use in the Washington analysis "full data" scenario
-- subset the data to get the metadata (including accession IDs) for use in the Washington analysis "observed data" and "truncated data" scenarios
-- query GISAID (externally) to get a fasta files for our each data scenario
-- get a max clade credibility tree for each data scenario using BEAUti v1.10.4, BEAST v1.10.4, and TreeAnnotator v1.10.4 (all externally from script)
+- randomly subset the data to get the metadata (including accession IDs)
+  for use in the Washington analysis "full data" scenario
+- subset the data to get the metadata (including accession IDs) for use
+  in the Washington analysis "observed data" and "truncated data"
+  scenarios
+- query GISAID (externally) to get a fasta files for our each data
+  scenario
+- get a max clade credibility tree for each data scenario using BEAUti
+  v1.10.4, BEAST v1.10.4, and TreeAnnotator v1.10.4 (all externally from
+  script)
 
-## Obtain metadata for Washington SARS-CoV-2 sequences in time period 
+## Obtain metadata for Washington SARS-CoV-2 sequences in time period
 
 ### Obtain metadata for **all** sequences in time period
 
-:::{.callout-note}
+::: callout-note
 # External: GISAID query 1
 
 Query GISAID to get csv of all IDs for sequences that match:
@@ -34,15 +42,20 @@ Query GISAID to get csv of all IDs for sequences that match:
 - Location: North America / USA / Washington
 - Host: Human
 - Collection: 2021-02-01 to 2021-08-01
-- Additional options selected: Complete, High coverage, Collection date complete
+- Additional options selected: Complete, High coverage, Collection date
+  complete
 :::
 
-This should result in a single csv, `ids-all.csv` with 20,760 Accession IDs.
-We want the metadata for all of these sequences so we can examine it and can check if our subset appears representative of all of the samples for the query.
+This should result in a single csv, `ids-all.csv` with 20,760 Accession
+IDs. We want the metadata for all of these sequences so we can examine
+it and can check if our subset appears representative of all of the
+samples for the query.
 
-Unfortunately, on GIASAID a max of 10,000 sequence (or sequence metadata) can be downloaded at once.
-We then partition these ids into csv files with less than 10,000 ids per file.
-These sequence csv's are then individually uploaded to GISAID using select function to obtain metadata for those sequences.
+Unfortunately, on GIASAID a max of 10,000 sequence (or sequence
+metadata) can be downloaded at once. We then partition these ids into
+csv files with less than 10,000 ids per file. These sequence csv's are
+then individually uploaded to GISAID using select function to obtain
+metadata for those sequences.
 
 ```{r parition-washington-sequence-ids-for-GISAID}
 all_wash_ids_og <- read_csv(
@@ -87,13 +100,15 @@ write_csv(
 
 ```
 
-:::{.callout-note}
+::: callout-note
 # GISAID queries 2-4
 
-For each query, upload the csv of accession IDs to GISAID select, and download the tsv of the metadata
+For each query, upload the csv of accession IDs to GISAID select, and
+download the tsv of the metadata
 :::
 
-Read in and combine the sequence metadata files to obtain one file with all sequence metadata for all sequences sampled in our time frame.
+Read in and combine the sequence metadata files to obtain one file with
+all sequence metadata for all sequences sampled in our time frame.
 Wangle data:
 
 - Clean column names
@@ -116,8 +131,9 @@ wash_meta_og <- read_tsv(metadata_file_paths[1], show_col_types = FALSE) |>
 
 ### Subset metadata for Washington analysis
 
-Subset Washington metadata to get 500 sequences total.
-A csv file of the accession ID's are needed for the select function on GISAID to retrieve the corresponding sequence data (fasta file).
+Subset Washington metadata to get 500 sequences total. A csv file of the
+accession ID's are needed for the select function on GISAID to retrieve
+the corresponding sequence data (fasta file).
 
 ```{r subset-washington-data}
 set.seed(3467)
@@ -137,7 +153,8 @@ write_csv(
 )
 ```
 
-Save the metadata for the full data scenario (i.e. the subsetted data we will work with).
+Save the metadata for the full data scenario (i.e. the subsetted data we
+will work with).
 
 ```{r }
 wash_time_zero_date <- max(wash_meta_subset$`Collection date`) # Chosen most recent sampling date
@@ -200,21 +217,21 @@ wash_meta_trunc <- wash_meta_obs |>
   filter(sampling_time >= wash_rd_90per)
 ```
 
-
 ## Prepare fasta files
 
-Now that the metadata has been prepped, the sequences (fasta files) are needed from GISAID.
+Now that the metadata has been prepped, the sequences (fasta files) are
+needed from GISAID.
 
-:::{.callout-note}
+::: callout-note
 # GISAID query 5
 
-Use the subsetted ID csv file to get the sequences for the "full" data case.
-This will be an unaligned fasta file.
+Use the subsetted ID csv file to get the sequences for the "full" data
+case. This will be an unaligned fasta file.
 :::
 
 These sequences will be unaligned and must be aligned once downloaded.
 
-:::{.callout-note}
+::: callout-note
 # mafft software to align sequences
 
 I used [mafft](https://mafft.cbrc.jp/alignment/software/) to align.
@@ -222,7 +239,9 @@ Enter the following into the command line of Command Prompt for Windows:
 `mafft --thread -1 unaligned.fasta > aligned.fasta`
 :::
 
-Match all sequences to metadata so it can be subsetted for "observed" and "truncated" scenarios.
+Match all sequences to metadata so it can be subsetted for "observed"
+and "truncated" scenarios.
+
 ```{r match-seq-and-metadata}
 wash_seq_og <- seqinr::read.fasta(
   file = here(
@@ -250,6 +269,7 @@ wash_seq_df <- cbind(wash_seq_df, fasta_data)
 ```
 
 Filter and save data for "observed" scenario
+
 ```{r prepare-and-save-obs-data-for-BEAST}
 # Use meta to filter which fasta are reported by time zero
 all_seqs_obs <- which(wash_seq_df$Accession.ID %in% wash_meta_obs$accession_id)
@@ -271,6 +291,7 @@ seqinr::write.fasta(
 ```
 
 Filter and save data for "truncated" scenario
+
 ```{r prepare-and-save-trunc-data-for-BEAST}
 # Use meta to filter which fasta have sampling times past 90th percentile
 all_seqs_trunc <- which(wash_seq_df$Accession.ID %in% wash_meta_trunc$accession_id)
@@ -291,13 +312,15 @@ seqinr::write.fasta(
 )
 ```
 
-
 ## Obtain genealogy
 
 ### Save BEAST modeling details for reproducibility
 
-For Bayesian Skygrid's time to last transition I used: (with Dec 15, 2019 as approximate first case).
-*Looking back this should be when we think it was first introduced to the population we are studying, i.e. the state of Washington, so sometime in Jan 2020 would have been more appropriate.*
+For Bayesian Skygrid's time to last transition I used: (with Dec 15,
+2019 as approximate first case). *Looking back this should be when we
+think it was first introduced to the population we are studying, i.e.
+the state of Washington, so sometime in Jan 2020 would have been more
+appropriate.*
 
 ```{r compute-tree-lengths}
 tree_lengths <- data.frame(
@@ -375,7 +398,8 @@ write_csv(beast_tbl[-1, ], here("analysis", "output", "washington-analysis", "be
 
 ### Save sample details
 
-Save some details about each sample (full, observed, and truncated) for easier reference in manuscript.
+Save some details about each sample (full, observed, and truncated) for
+easier reference in manuscript.
 
 ```{r save-washington-sample-details}
 wash_sample_details <- data.frame(
@@ -422,21 +446,25 @@ write_csv(
 
 ### Fit trees
 
-:::{.callout-note}
+::: callout-note
 # BEAUti software to get xml files
 
-For each data scenario use [BEAUti](https://beast.community/installing) to get an xml file for the model specified in the previous subsection.
+For each data scenario use [BEAUti](https://beast.community/installing)
+to get an xml file for the model specified in the previous subsection.
 :::
 
-:::{.callout-note}
+::: callout-note
 # BEAST Software
 
-For each data scenario use [BEAST](https://beast.community/installing) with the xml file to get log and tree files from the output.
+For each data scenario use [BEAST](https://beast.community/installing)
+with the xml file to get log and tree files from the output.
 :::
 
-:::{.callout-note}
+::: callout-note
 # TreeAnnotator Software
 
-For each data scenario use [TreeAnnotator](https://beast.community/installing) with the tree file to get a maximum clade credibility tree.
-We use the maximum clade credibility tree as the "known" genealogy in the phylodynamic inference.
+For each data scenario use
+[TreeAnnotator](https://beast.community/installing) with the tree file
+to get a maximum clade credibility tree. We use the maximum clade
+credibility tree as the "known" genealogy in the phylodynamic inference.
 :::
